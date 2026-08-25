@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>パッと見でわかる！画像デジタル化シミュレーター</title>
+
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Segoe UI', sans-serif;
+            background-color: #fff0f5;
+            color: #2c3e50;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 24px;
+            box-shadow: 0 8px 24px rgba(255,105,180,0.15);
+            border: 4px solid #ff69b4;
+        }
+
+        h1 {
+            text-align: center;
+            color: #ff4500;
+            margin-bottom: 10px;
+            font-size: 28px;
+            font-weight: 900;
+            text-shadow: 2px 2px 0px #ffd700;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #ff69b4;
+            font-weight: bold;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .upload-section {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+
+        button,
+        label.btn {
+            background-color: #32cd32;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: bold;
+            box-shadow: 0 4px 0px #228b22;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        button:active,
+        label.btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0px 0px #228b22;
+        }
+
+        #startCameraBtn {
+            background-color: #00bfff;
+            box-shadow: 0 4px 0px #008b8b;
+        }
+
+        #captureBtn {
+            background-color: #ff4500;
+            box-shadow: 0 4px 0px #cd3700;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .camera-container {
+            display: none;
+            text-align: center;
+            margin-bottom: 20px;
+            background: #2c3e50;
+            padding: 15px;
+            border-radius: 16px;
+            border: 3px dashed #00bfff;
+        }
+
+        #video {
+            max-width: 100%;
+            max-height: 300px;
+            transform: scaleX(-1);
+            border-radius: 8px;
+        }
+
+        /* 画像表示エリアを横幅の65%程度に設定 */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 35% 65%;
+            gap: 25px;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .control-panel {
+            background: #fffacd;
+            padding: 20px;
+            border-radius: 18px;
+            border: 3px solid #ffd700;
+        }
+
+        .control-group {
+            margin-bottom: 25px;
+            background: #ffffff;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .control-group label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+
+        .control-group select {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 2px solid #ff69b4;
+            font-size: 14px;
+            font-weight: bold;
+            color: #333;
+            background-color: #fff;
+        }
+
+        .val-display {
+            float: right;
+            color: #ff1493;
+            font-weight: 900;
+            background: #ffe4e1;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        .explain-box {
+            font-size: 12px;
+            color: #4f4f4f;
+            line-height: 1.6;
+            background: #e6e6fa;
+            padding: 12px;
+            border-radius: 12px;
+            margin-top: 15px;
+        }
+
+        .explain-box strong {
+            color: #da70d6;
+        }
+
+        /* 画像表示エリア (65%側) */
+        .view-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 4px dashed #ff69b4;
+            border-radius: 18px;
+            padding: 20px;
+            min-height: 400px;
+            background: #fafafa;
+            position: relative;
+        }
+
+        .view-panel::before {
+            content: '★ SCREEN ★';
+            position: absolute;
+            top: -12px;
+            left: 20px;
+            background: #ff69b4;
+            color: white;
+            font-size: 11px;
+            font-weight: bold;
+            padding: 2px 10px;
+            border-radius: 10px;
+        }
+
+        canvas {
+            width: 100%;
+            max-height: 550px;
+            object-fit: contain;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            border-radius: 8px;
+
+            background-image:
+                linear-gradient(45deg, #eee 25%, transparent 25%),
+                linear-gradient(-45deg, #eee 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #eee 75%),
+                linear-gradient(-45deg, transparent 75%, #eee 75%);
+
+            background-size: 20px 20px;
+            background-position:
+                0 0,
+                0 10px,
+                10px -10px,
+                -10px 0px;
+        }
+
+        .code-output {
+            margin-top: 30px;
+        }
+
+        .code-output label {
+            font-weight: bold;
+            display: block;
+            margin-bottom: 8px;
+            color: #ff4500;
+            font-size: 15px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            font-weight: bold;
+            padding: 15px;
+            border-radius: 14px;
+            border: 3px solid #32cd32;
+            box-sizing: border-box;
+            background: #111;
+            color: #00ff00;
+        }
+    </style>
+</head>
+
+<body>
+
+<br>
+
+<div class="container">
+
+    <h1>📸 画像デジタル化シミュレーター 🎨</h1>
+
+    <div class="subtitle">
+        〜 スマホの画像やカメラが「数字」に変わる瞬間を体験しよう！ 〜
+    </div>
+
+    <br>
+
+    <div class="upload-section">
+
+        <label class="btn">
+            📁 画像を選んでスタート！
+            <input type="file" id="imageInput" accept="image/*">
+        </label>
+
+        <button id="startCameraBtn">
+            🎥 カメラを起動する
+        </button>
+
+        <button id="captureBtn" style="display: none;">
+            📸 パシャリ！撮影する
+        </button>
+
+    </div>
+
+    <br>
+
+    <div class="camera-container" id="cameraContainer">
+        <video id="video" autoplay playsinline></video>
+    </div>
+
+    <br>
+
+    <div class="main-layout">
+
+        <div class="control-panel">
+
+            <!-- 標本化 -->
+            <div class="control-group">
+
+                <label for="samplingSlider">
+                    格子サイズ (標本化):
+                    <span class="val-display" id="samplingVal">
+                        10 px
+                    </span>
+                </label>
+
+                <input
+                    type="range"
+                    id="samplingSlider"
+                    min="1"
+                    max="50"
+                    value="10"
+                >
+
+                <p style="font-size:11px; color:#e74c3c; margin: 5px 0 0 0;">
+                    数値を大きくするとモザイクが粗くなるよ！
+                </p>
+
+            </div>
+
+            <br>
+
+            <!-- 量子化 -->
+            <div class="control-group">
+
+                <label for="quantizationSelect">
+                    色データの細かさ (量子化):
+                    <span class="val-display" id="quantizationVal">
+                        8 bit (カラー)
+                    </span>
+                </label>
+
+                <select id="quantizationSelect">
+
+                    <option value="1">
+                        1 bit (2階調 - 白と黒)
+                    </option>
+
+                    <option value="4">
+                        4 bit (16階調 - グレースケール)
+                    </option>
+
+                    <option value="8" selected>
+                        8 bit (カラー)
+                    </option>
+
+                </select>
+
+            </div>
+
+            <div class="explain-box">
+
+                🔮 <strong>標本化：</strong>
+                画像を細かく四角い「マス目」に区切って色を拾うこと。
+
+                <br><br>
+
+                💎 <strong>量子化：</strong>
+                拾った色を、決まった段階（ビット数）のデジタル数字に当てはめること。
+
+            </div>
+
+        </div>
+
+        
+
+        <!-- 画像表示エリア -->
+        <div class="view-panel">
+
+            <canvas id="canvas"></canvas>
+
+            <div
+                id="noImageText"
+                style="color: #95a5a6; font-weight: bold; font-size:15px;"
+            >
+                上のボタンから画像を選ぶか、<br>
+                カメラを起動してね！🌟
+            </div>
+
+        </div>
+
+    </div>
+
+    <br>
+
+    <!-- 数値データ表示 -->
+    <div class="code-output">
+
+        <label for="codeTextArea">
+            🚀 符号化（コード化）された数値データ [R, G, B]:
+        </label>
+
+        <textarea
+            id="codeTextArea"
+            readonly
+            placeholder="画像を読み込むと、ここに『0』や『7』といったデジタル数字に変身したデータが並ぶよ！"
+        ></textarea>
+
+    </div>
+
+</div>
+
+<br>
+
+<script>
+
+    /* =========================================================
+       DOM要素の取得
+       ========================================================= */
+
+    const imageInput = document.getElementById('imageInput');
+
+    const startCameraBtn =
+        document.getElementById('startCameraBtn');
+
+    const captureBtn =
+        document.getElementById('captureBtn');
+
+    const cameraContainer =
+        document.getElementById('cameraContainer');
+
+    const video =
+        document.getElementById('video');
+
+    const samplingSlider =
+        document.getElementById('samplingSlider');
+
+    const samplingVal =
+        document.getElementById('samplingVal');
+
+    const quantizationSelect =
+        document.getElementById('quantizationSelect');
+
+    const quantizationVal =
+        document.getElementById('quantizationVal');
+
+    const canvas =
+        document.getElementById('canvas');
+
+    const ctx =
+        canvas.getContext('2d');
+
+    const noImageText =
+        document.getElementById('noImageText');
+
+    const codeTextArea =
+        document.getElementById('codeTextArea');
+
+
+    /* =========================================================
+       変数
+       ========================================================= */
+
+    let originalImage = null;
+
+    let stream = null;
+
+
+    /* =========================================================
+       1. 画像の読み込み処理
+       ========================================================= */
+
+    imageInput.addEventListener('change', (e) => {
+
+        const file = e.target.files[0];
+
+        if (!file) return;
+
+        // カメラを停止
+        stopCamera();
+
+        const reader = new FileReader();
+
+        reader.onload = (event) => {
+
+            const img = new Image();
+
+            img.onload = () => {
+
+                originalImage = img;
+
+                noImageText.style.display = 'none';
+
+                processImage();
+            };
+
+            img.src = event.target.result;
+        };
+
+        reader.readAsDataURL(file);
+
+    });
+
+
+    /* =========================================================
+       2. カメラ機能の処理
+       ========================================================= */
+
+    startCameraBtn.addEventListener('click', async () => {
+
+        try {
+
+            stream =
+                await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: "user"
+                    },
+                    audio: false
+                });
+
+            video.srcObject = stream;
+
+            cameraContainer.style.display = 'block';
+
+            captureBtn.style.display = 'inline-block';
+
+            startCameraBtn.style.display = 'none';
+
+        } catch (err) {
+
+            alert(
+                'カメラが使えませんでした😭 権限を許可してみてね！'
+            );
+
+            console.error(err);
+        }
+
+    });
+
+
+    /* =========================================================
+       カメラ撮影
+       ========================================================= */
+
+    captureBtn.addEventListener('click', () => {
+
+        if (!stream) return;
+
+        const hiddenCanvas =
+            document.createElement('canvas');
+
+        hiddenCanvas.width =
+            video.videoWidth;
+
+        hiddenCanvas.height =
+            video.videoHeight;
+
+        const hCtx =
+            hiddenCanvas.getContext('2d');
+
+
+        // 左右反転を元に戻して撮影
+        hCtx.translate(video.videoWidth, 0);
+
+        hCtx.scale(-1, 1);
+
+        hCtx.drawImage(
+            video,
+            0,
+            0,
+            video.videoWidth,
+            video.videoHeight
+        );
+
+
+        const img = new Image();
+
+        img.onload = () => {
+
+            originalImage = img;
+
+            noImageText.style.display = 'none';
+
+            processImage();
+
+            stopCamera();
+        };
+
+        img.src =
+            hiddenCanvas.toDataURL('image/png');
+
+    });
+
+
+    /* =========================================================
+       カメラ停止
+       ========================================================= */
+
+    function stopCamera() {
+
+        if (stream) {
+
+            stream
+                .getTracks()
+                .forEach(track => track.stop());
+
+            video.srcObject = null;
+
+            stream = null;
+        }
+
+        cameraContainer.style.display = 'none';
+
+        captureBtn.style.display = 'none';
+
+        startCameraBtn.style.display = 'inline-block';
+    }
+
+
+    /* =========================================================
+       3. 標本化スライダー
+       ========================================================= */
+
+    samplingSlider.addEventListener('input', (e) => {
+
+        samplingVal.textContent =
+            e.target.value + ' px';
+
+        processImage();
+
+    });
+
+
+    /* =========================================================
+       4. 量子化リストボックス
+       ========================================================= */
+
+    quantizationSelect.addEventListener('change', (e) => {
+
+        const bit =
+            parseInt(e.target.value);
+
+        /*
+         * 1ビット → 2階調
+         * 4ビット → 16階調
+         * 8ビット → 256段階のRGBカラー
+         */
+
+        if (bit === 1) {
+
+            quantizationVal.textContent =
+                '1 bit (2階調 - 白と黒)';
+
+        } else if (bit === 4) {
+
+            quantizationVal.textContent =
+                '4 bit (16階調 - グレースケール)';
+
+        } else {
+
+            quantizationVal.textContent =
+                '8 bit (カラー)';
+        }
+
+        processImage();
+
+    });
+
+
+    /* =========================================================
+       5. 画像処理コア
+       ========================================================= */
+
+    function processImage() {
+
+        // 画像がまだ読み込まれていなければ終了
+        if (!originalImage) return;
+
+
+        /* -----------------------------------------------------
+           設定値を取得
+           ----------------------------------------------------- */
+
+        const sampleSize =
+            parseInt(samplingSlider.value);
+
+        const bit =
+            parseInt(quantizationSelect.value);
+
+
+        /* -----------------------------------------------------
+           表示エリアに合わせて画像サイズを調整
+           ----------------------------------------------------- */
+
+        const maxWidth = 800;
+
+        let width =
+            originalImage.width;
+
+        let height =
+            originalImage.height;
+
+
+        if (width > maxWidth) {
+
+            height =
+                Math.round(
+                    (maxWidth / width) * height
+                );
+
+            width = maxWidth;
+        }
+
+
+        canvas.width = width;
+
+        canvas.height = height;
+
+
+        /* -----------------------------------------------------
+           元画像をキャンバスに描画
+           ----------------------------------------------------- */
+
+        ctx.drawImage(
+            originalImage,
+            0,
+            0,
+            width,
+            height
+        );
+
+
+        /* -----------------------------------------------------
+           ピクセルデータを取得
+           ----------------------------------------------------- */
+
+        const imgData =
+            ctx.getImageData(
+                0,
+                0,
+                width,
+                height
+            );
+
+        const data =
+            imgData.data;
+
+
+        /* -----------------------------------------------------
+           符号化されたデータを入れる配列
+           ----------------------------------------------------- */
+
+        let encodedData = [];
+
+
+        /* =====================================================
+           標本化
+           ===================================================== */
+
+        for (
+            let y = 0;
+            y < height;
+            y += sampleSize
+        ) {
+
+            for (
+                let x = 0;
+                x < width;
+                x += sampleSize
+            ) {
+
+
+                /* -------------------------------------------------
+                   左上のピクセルからRGB値を取得
+                   ------------------------------------------------- */
+
+                const pixelIndex =
+                    (y * width + x) * 4;
+
+
+                if (pixelIndex >= data.length) {
+                    continue;
+                }
+
+
+                let r =
+                    data[pixelIndex];
+
+                let g =
+                    data[pixelIndex + 1];
+
+                let b =
+                    data[pixelIndex + 2];
+
+
+                /* =================================================
+                   量子化
+                   ================================================= */
+
+                let qR;
+                let qG;
+                let qB;
+
+
+                /* -------------------------------------------------
+                   1ビット
+                   白・黒の2色
+                   ------------------------------------------------- */
+
+                if (bit === 1) {
+
+                    /*
+                     * RGBから明るさを計算
+                     *
+                     * 人間の目の感じ方に近づけるため、
+                     * R・G・Bに重みをつける。
+                     */
+                    const brightness =
+                        0.299 * r +
+                        0.587 * g +
+                        0.114 * b;
+
+
+                    /*
+                     * 明るさが128以上なら白、
+                     * それ未満なら黒。
+                     */
+                    const value =
+                        brightness >= 128
+                            ? 255
+                            : 0;
+
+
+                    qR = value;
+                    qG = value;
+                    qB = value;
+
+
+                    /*
+                     * デジタルデータとして
+                     * 黒 = 0
+                     * 白 = 1
+                     */
+                    const level =
+                        value === 255
+                            ? 1
+                            : 0;
+
+
+                    encodedData.push(
+                        `[${level}]`
+                    );
+
+
+                /* -------------------------------------------------
+                   4ビット
+                   16段階のグレースケール
+                   ------------------------------------------------- */
+
+                } else if (bit === 4) {
+
+                    /*
+                     * RGBから明るさを計算
+                     */
+                    const brightness =
+                        0.299 * r +
+                        0.587 * g +
+                        0.114 * b;
+
+
+                    /*
+                     * 明るさを0～15の
+                     * 16段階に量子化する。
+                     *
+                     * 0  → 黒
+                     * 15 → 白
+                     */
+                    const grayLevel =
+                        Math.round(
+                            (brightness / 255) * 15
+                        );
+
+
+                    /*
+                     * 0～15を再び
+                     * 0～255の明るさに変換する。
+                     */
+                    const grayValue =
+                        Math.round(
+                            (grayLevel / 15) * 255
+                        );
+
+
+                    /*
+                     * R・G・Bを同じ値にすることで
+                     * グレースケール画像にする。
+                     */
+                    qR = grayValue;
+                    qG = grayValue;
+                    qB = grayValue;
+
+
+                    /*
+                     * 数値データは0～15で表現
+                     */
+                    encodedData.push(
+                        `[${grayLevel}]`
+                    );
+
+
+                /* -------------------------------------------------
+                   8ビット
+                   RGBカラー
+                   ------------------------------------------------- */
+
+                } else {
+
+                    /*
+                     * 8ビットではカラー画像として扱う。
+                     *
+                     * R・G・Bそれぞれを
+                     * 0～255の値で表現する。
+                     */
+
+                    qR = r;
+                    qG = g;
+                    qB = b;
+
+
+                    encodedData.push(
+                        `[${r},${g},${b}]`
+                    );
+
+                }
+
+
+                /* =================================================
+                   標本化したマス目を塗る
+                   ================================================= */
+
+                for (
+                    let h = 0;
+                    h < sampleSize;
+                    h++
+                ) {
+
+                    for (
+                        let w = 0;
+                        w < sampleSize;
+                        w++
+                    ) {
+
+                        const targetY =
+                            y + h;
+
+                        const targetX =
+                            x + w;
+
+
+                        if (
+                            targetX < width &&
+                            targetY < height
+                        ) {
+
+                            const idx =
+                                (
+                                    targetY * width +
+                                    targetX
+                                ) * 4;
+
+
+                            data[idx] =
+                                qR;
+
+                            data[idx + 1] =
+                                qG;
+
+                            data[idx + 2] =
+                                qB;
+                        }
+                    }
+                }
+
+            }
+        }
+
+
+        /* =====================================================
+           画像をキャンバスへ反映
+           ===================================================== */
+
+        ctx.putImageData(
+            imgData,
+            0,
+            0
+        );
+
+
+        /* =====================================================
+           符号化データを表示
+           ===================================================== */
+
+        const totalPixels =
+            encodedData.length;
+
+
+        if (totalPixels > 800) {
+
+            codeTextArea.value =
+                `// 全部で ${totalPixels} マスのデータがあるよ！
+// 画面が重くならないように最初の800件を表示中：
+`
+                +
+                encodedData
+                    .slice(0, 800)
+                    .join(", ")
+                +
+                "...などなど";
+
+        } else {
+
+            codeTextArea.value =
+                `// 全部で ${totalPixels} マスのデータ：
+`
+                +
+                encodedData.join(", ");
+        }
+
+    }
+
+</script>
+
+</body>
+</html>
