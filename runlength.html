@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ランレングス圧縮シミュレーター</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Yu Gothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+    background: linear-gradient(135deg, #f4f8ff, #fff8f0);
+    color: #263238;
+  }
+  .container {
+    width: min(1200px, 94%);
+    margin: 0 auto;
+    padding: 24px 0 40px;
+  }
+  h1 {
+    margin: 0 0 8px;
+    text-align: center;
+    font-size: clamp(26px, 4vw, 40px);
+  }
+  .lead {
+    text-align: center;
+    margin: 0 0 22px;
+    font-size: 16px;
+  }
+  .panel {
+    background: rgba(255,255,255,.96);
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 18px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.08);
+  }
+  .panel h2 {
+    margin: 0 0 14px;
+    font-size: 23px;
+  }
+  .editor {
+    display: grid;
+    grid-template-columns: minmax(300px, 480px) 1fr;
+    gap: 26px;
+    align-items: start;
+  }
+  .grid-frame {
+    width: min(90vw, 480px);
+    aspect-ratio: 1;
+    margin: auto;
+    padding: 10px;
+    border-radius: 28px;
+    background: #eef2f4;
+    box-shadow: 0 8px 20px rgba(0,0,0,.10);
+  }
+  .grid {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    overflow: hidden;
+    border: 3px solid #607d8b;
+    border-radius: 18px;
+    background: white;
+  }
+  .cell {
+    border: 1px solid rgba(96,125,139,.45);
+    cursor: pointer;
+    min-width: 0;
+    transition: filter .1s, transform .08s;
+  }
+  .cell:hover { filter: brightness(.92); }
+  .palette {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .color-btn {
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border: 3px solid transparent;
+    border-radius: 50%;
+    cursor: pointer;
+    background: #fff;
+    box-shadow: 0 3px 9px rgba(0,0,0,.16);
+    position: relative;
+  }
+  .color-btn.active {
+    border-color: #263238;
+    transform: scale(1.08);
+  }
+  .swatch {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 2px solid rgba(0,0,0,.22);
+    border-radius: 50%;
+  }
+  .pattern-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin: 16px 0;
+  }
+  .pattern-controls label {
+    font-weight: bold;
+  }
+  .pattern-select {
+    border: 2px solid #90a4ae;
+    border-radius: 10px;
+    padding: 9px 12px;
+    font: inherit;
+    background: white;
+    cursor: pointer;
+  }
+  .pattern-preview {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    border: 2px solid #607d8b;
+    display: inline-block;
+  }
+  .compression-rate {
+    margin-top: 10px;
+    padding: 14px;
+    border-radius: 10px;
+    background: #e8f5e9;
+    font-size: 18px;
+    font-weight: bold;
+  }
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  button.action {
+    border: 0;
+    border-radius: 10px;
+    padding: 11px 16px;
+    cursor: pointer;
+    font: inherit;
+    font-weight: bold;
+    background: #37474f;
+    color: white;
+  }
+  button.action:hover { opacity: .88; }
+  .hint {
+    background: #f5f7f9;
+    border-left: 5px solid #607d8b;
+    padding: 12px 14px;
+    border-radius: 8px;
+    line-height: 1.7;
+  }
+  .results {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  .result-card {
+    border: 2px solid #d6dde2;
+    border-radius: 14px;
+    padding: 16px;
+    background: #fff;
+  }
+  .result-card h3 {
+    margin: 0 0 8px;
+    font-size: 21px;
+  }
+  .result-card p {
+    margin: 6px 0 12px;
+  }
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 520px;
+    overflow: auto;
+  }
+  .row-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 9px;
+    background: #f7f9fa;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  .row-label {
+    min-width: 48px;
+    font-weight: bold;
+  }
+  .run {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 7px;
+    border-radius: 6px;
+    border: 1px solid #c5ccd0;
+    background: white;
+    font-weight: bold;
+  }
+  .mini {
+    width: 15px;
+    height: 15px;
+    border: 1px solid #777;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  .all-result {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 12px;
+    background: #f7f9fa;
+    border-radius: 9px;
+    max-height: 520px;
+    overflow: auto;
+  }
+  .stat {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 10px;
+    background: #eef4f7;
+    font-weight: bold;
+  }
+  .comparison {
+    text-align: center;
+    font-size: 18px;
+    padding: 16px;
+    background: #fff9df;
+    border-radius: 12px;
+  }
+  .note {
+    font-size: 13px;
+    color: #546e7a;
+    margin-top: 8px;
+    line-height: 1.6;
+  }
+  @media (max-width: 800px) {
+    .editor, .results { grid-template-columns: 1fr; }
+    .palette { grid-template-columns: repeat(4, 1fr); }
+  }
+  @media (max-width: 500px) {
+    .container { width: 96%; padding-top: 14px; }
+    .panel { padding: 14px; }
+    .palette { gap: 8px; }
+    .color-btn { width: 46px; height: 46px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>ランレングス圧縮シミュレーター</h1>
+  <p class="lead">10×10のマスに色をつけて、ランレングス圧縮の結果を比べてみよう！</p>
+
+  <section class="panel">
+    <h2>① 色を指定しよう</h2>
+    <div class="editor">
+      <div>
+        <div class="grid-frame">
+          <div id="grid" class="grid" aria-label="10×10の色指定グリッド"></div>
+        </div>
+      </div>
+      <div>
+        <div id="palette" class="palette"></div>
+        <div class="pattern-controls">
+          <label for="fillPattern">塗りつぶし：</label>
+          <select id="fillPattern" class="pattern-select">
+            <option value="border">① ボーダー</option>
+            <option value="stripe">② ストライプ</option>
+            <option value="checker">③ 市松模様</option>
+            <option value="original">④ オリジナル</option>
+          </select>
+          <span id="patternPreview" class="pattern-preview"></span>
+        </div>
+        <div class="buttons">
+          <button class="action" id="clearBtn">すべて白にする</button>
+          <button class="action" id="randomBtn">ランダムにする</button>
+        </div>
+        <div class="hint" style="margin-top:16px;">
+          <strong>使い方</strong><br>
+          色を選んで、10×10のマスをクリックしてください。<br>
+          「ランレングス圧縮」とは、同じデータが連続する部分を
+          <strong>「色＋連続する個数」</strong>で表す方法です。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>② 圧縮結果を比べよう</h2>
+    <div class="results">
+      <div class="result-card">
+        <h3>パターンA：行ごとに圧縮</h3>
+        <p>1行ごとに区切ってランレングス圧縮します。</p>
+        <div id="patternA" class="rows"></div>
+        <div id="statA" class="stat"></div>
+      </div>
+
+      <div class="result-card">
+        <h3>パターンB：全体を一続きで圧縮</h3>
+        <p>1行目の左から、10行目の右まで100マスを一続きとして圧縮します。</p>
+        <div id="patternB" class="all-result"></div>
+        <div id="statB" class="stat"></div>
+      </div>
+    </div>
+    <div id="comparison" class="comparison" style="margin-top:18px;"></div>
+    <div class="note">
+      ※ 圧縮後の「個数」は、各ランを「色＋個数」という1つのデータとして数えています。
+      圧縮前は100マスです。
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const colors = [
+    { name: "白", code: "W", value: "#ffffff" },
+    { name: "赤", code: "R", value: "#ef5350" },
+    { name: "青", code: "B", value: "#42a5f5" },
+    { name: "緑", code: "G", value: "#66bb6a" },
+    { name: "黄", code: "Y", value: "#ffee58" },
+    { name: "ピンク", code: "P", value: "#ec6aa8" },
+    { name: "黒", code: "K", value: "#212121" }
+  ];
+
+  const grid = document.getElementById("grid");
+  const palette = document.getElementById("palette");
+  const patternA = document.getElementById("patternA");
+  const patternB = document.getElementById("patternB");
+  const statA = document.getElementById("statA");
+  const statB = document.getElementById("statB");
+  const comparison = document.getElementById("comparison");
+
+  let selectedColor = 0;
+  let fillPattern = "border";
+  const cells = [];
+
+  function patternStyle(colorIndex) {
+    const c = colors[colorIndex].value;
+    return `background:${c};`;
+  }
+
+  // 選択した塗りつぶし方法を「10×10全体の形」として作る
+  function isPatternFilled(row, col) {
+    if (fillPattern === "border") {
+      // ボーダー：1・3・5・7・9行目を塗る
+      return row % 2 === 0;
+    }
+
+    if (fillPattern === "stripe") {
+      // ストライプ：1・3・5・7・9列目を塗る
+      return col % 2 === 0;
+    }
+
+    if (fillPattern === "checker") {
+      // 市松模様：交互に塗る
+      return (row + col) % 2 === 0;
+    }
+
+    // オリジナル：自由にクリックして作る
+    return null;
+  }
+
+  function applyPattern(redraw = true) {
+    if (redraw && fillPattern !== "original") {
+      cells.forEach((cell, i) => {
+        const row = Math.floor(i / 10);
+        const col = i % 10;
+        const filled = isPatternFilled(row, col);
+        const colorIndex = filled ? selectedColor : 0;
+        cell.dataset.color = String(colorIndex);
+        cell.style.cssText = patternStyle(colorIndex);
+      });
+    } else {
+      cells.forEach(cell => {
+        const index = Number(cell.dataset.color);
+        cell.style.cssText = patternStyle(index);
+      });
+    }
+
+    const preview = document.getElementById("patternPreview");
+    if (preview) {
+      preview.style.cssText =
+        patternStyle(selectedColor) +
+        "border:2px solid #607d8b;border-radius:8px;";
+    }
+
+    updateResults();
+  }
+
+  // 10×10のマスを作成
+  for (let i = 0; i < 100; i++) {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.dataset.index = i;
+    cell.dataset.color = "0";
+    cell.style.cssText = patternStyle(0);
+
+    cell.addEventListener("click", () => {
+      if (fillPattern === "original") {
+        cell.dataset.color = String(selectedColor);
+        cell.style.cssText = patternStyle(selectedColor);
+        updateResults();
+      } else {
+        applyPattern(true);
+      }
+    });
+
+    grid.appendChild(cell);
+    cells.push(cell);
+  }
+
+  // 色パレットを作成
+  colors.forEach((color, index) => {
+    const btn = document.createElement("button");
+    btn.className = "color-btn" + (index === 0 ? " active" : "");
+    btn.setAttribute("aria-label", color.name);
+    btn.title = color.name;
+    btn.innerHTML =
+      `<span class="swatch" style="background:${color.value}"></span>`;
+
+    btn.addEventListener("click", () => {
+      selectedColor = index;
+      document.querySelectorAll(".color-btn")
+        .forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+
+      if (fillPattern !== "original") {
+        applyPattern(true);
+      }
+    });
+
+    palette.appendChild(btn);
+  });
+
+  document.getElementById("clearBtn").addEventListener("click", () => {
+    cells.forEach(cell => {
+      cell.dataset.color = "0";
+      cell.style.cssText = patternStyle(0);
+    });
+    updateResults();
+  });
+
+  document.getElementById("fillPattern").addEventListener("change", (e) => {
+    fillPattern = e.target.value;
+
+    if (fillPattern === "original") {
+      // オリジナルに切り替えたときは、現在のマスの状態をそのまま使う
+      applyPattern(false);
+    } else {
+      // ボーダー・ストライプ・市松模様は選択色で全体を作り直す
+      applyPattern(true);
+    }
+  });
+
+  document.getElementById("randomBtn").addEventListener("click", () => {
+    // ランダム配置はオリジナルモードで使用
+    fillPattern = "original";
+    document.getElementById("fillPattern").value = "original";
+
+    cells.forEach(cell => {
+      const index = Math.floor(Math.random() * colors.length);
+      cell.dataset.color = String(index);
+      cell.style.cssText = patternStyle(index);
+    });
+
+    updateResults();
+  });
+
+  // 配列をランレングス圧縮
+  function runLengthEncode(array) {
+    if (array.length === 0) return [];
+
+    const runs = [];
+    let current = array[0];
+    let count = 1;
+
+    for (let i = 1; i < array.length; i++) {
+      if (array[i] === current) {
+        count++;
+      } else {
+        runs.push({ color: current, count });
+        current = array[i];
+        count = 1;
+      }
+    }
+
+    runs.push({ color: current, count });
+    return runs;
+  }
+
+  function colorName(index) {
+    return colors[index].code;
+  }
+
+  function runHTML(run) {
+    return `
+      <span class="run" title="${colors[run.color].name}が${run.count}個連続">
+        <span class="mini" style="${patternStyle(run.color)}"></span>
+        ${colorName(run.color)}×${run.count}
+      </span>
+    `;
+  }
+
+  function updateResults() {
+    const data = cells.map(cell => Number(cell.dataset.color));
+
+    // パターンA：10行ごとに圧縮
+    patternA.innerHTML = "";
+    let totalA = 0;
+
+    for (let r = 0; r < 10; r++) {
+      const row = data.slice(r * 10, r * 10 + 10);
+      const runs = runLengthEncode(row);
+      totalA += runs.length;
+
+      const rowDiv = document.createElement("div");
+      rowDiv.className = "row-result";
+      rowDiv.innerHTML =
+        `<span class="row-label">${r + 1}行目</span>` +
+        runs.map(runHTML).join("");
+
+      patternA.appendChild(rowDiv);
+    }
+
+    // パターンB：100マスを一続きで圧縮
+    const allRuns = runLengthEncode(data);
+    patternB.innerHTML = allRuns.map(runHTML).join("");
+
+    const totalB = allRuns.length;
+
+    const compressionA = (1 - totalA / 100) * 100;
+    const compressionB = (1 - totalB / 100) * 100;
+
+    statA.innerHTML =
+      `圧縮後：${totalA}個のデータ（もとは100個）
+       <div class="compression-rate">
+         圧縮率：${compressionA.toFixed(1)}％
+       </div>`;
+
+    statB.innerHTML =
+      `圧縮後：${totalB}個のデータ（もとは100個）
+       <div class="compression-rate">
+         圧縮率：${compressionB.toFixed(1)}％
+       </div>`;
+
+    const rateA = compressionA.toFixed(1);
+    const rateB = compressionB.toFixed(1);
+
+    if (totalA < totalB) {
+      comparison.innerHTML =
+        `📊 <strong>パターンA</strong>のほうが圧縮後のデータ数が少ない！<br>
+         A：${totalA}個（圧縮率${rateA}%）　／　B：${totalB}個（圧縮率${rateB}%）`;
+    } else if (totalB < totalA) {
+      comparison.innerHTML =
+        `📊 <strong>パターンB</strong>のほうが圧縮後のデータ数が少ない！<br>
+         A：${totalA}個（圧縮率${rateA}%）　／　B：${totalB}個（圧縮率${rateB}%）`;
+    } else {
+      comparison.innerHTML =
+        `📊 <strong>パターンAとBは同じデータ数</strong>になりました。<br>
+         A：${totalA}個（圧縮率${rateA}%）　／　B：${totalB}個（圧縮率${rateB}%）`;
+    }
+  }
+
+  applyPattern();
+})();
+</script>
+</body>
+</html>
