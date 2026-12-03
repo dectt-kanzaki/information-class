@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>図書室の本を探そう！線形探索体験ツール</title>
+<style>
+  :root { --navy:#243b64; --blue:#3978d4; --sky:#eaf4ff; --yellow:#ffe28a; --green:#21875a; --red:#c44747; --ink:#263348; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Yu Gothic UI","Meiryo",sans-serif; background:linear-gradient(135deg,#edf6ff,#fff8e7); color:var(--ink); }
+  header { background:var(--navy); color:white; padding:24px 16px; text-align:center; }
+  header h1 { margin:0 0 8px; font-size:clamp(1.5rem,4vw,2.2rem); }
+  header p { margin:0; opacity:.92; }
+  main { width:min(1000px,94%); margin:22px auto 40px; }
+  .panel { background:white; border-radius:18px; padding:20px; margin-bottom:18px; box-shadow:0 5px 18px #243b6414; }
+  h2 { font-size:1.2rem; margin:0 0 14px; color:var(--navy); }
+  .searchrow { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+  label { display:block; font-weight:700; margin-bottom:7px; }
+  input { font:inherit; font-size:1.15rem; padding:12px; border:2px solid #bdcce0; border-radius:10px; width:min(100%,300px); }
+  input:focus { outline:3px solid #b9d9ff; border-color:var(--blue); }
+  button { border:0; border-radius:10px; padding:12px 18px; font:inherit; font-weight:700; cursor:pointer; }
+  .primary { background:var(--blue); color:white; }
+  .secondary { background:#e8eef7; color:var(--navy); }
+  button:hover { filter:brightness(.96); }
+  .hint { color:#58677d; font-size:.92rem; margin:10px 0 0; }
+  .result { display:none; border-radius:14px; padding:16px; margin-top:16px; }
+  .result.success { display:block; background:#e8f8ef; border:2px solid #a9dfbf; }
+  .result.failure { display:block; background:#fff0ef; border:2px solid #efb5b1; }
+  .result h3 { margin:0 0 10px; }
+  .booktitle { font-size:1.45rem; font-weight:800; margin:5px 0; }
+  .place { font-size:1.1rem; font-weight:700; }
+  .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; }
+  .step { border:2px solid #d9e3ef; border-radius:12px; padding:12px; background:#fafcff; }
+  .step.current { border-color:#e3ad22; background:#fff7d9; }
+  .step.found { border-color:#58b982; background:#e8f8ef; }
+  .step.missed { border-color:#e6a5a1; background:#fff0ef; }
+  .step .num { font-size:.8rem; color:#63748c; font-weight:700; }
+  .step .code { font-size:1.05rem; font-weight:800; }
+  .step .state { margin-top:6px; font-size:.9rem; }
+  .statline { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+  .stat { background:var(--sky); border-radius:10px; padding:10px 14px; font-weight:700; }
+  .tablewrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; min-width:460px; }
+  th,td { padding:10px 12px; text-align:left; border-bottom:1px solid #e1e7ef; }
+  th { background:#f0f5fb; color:var(--navy); }
+  .note { line-height:1.7; }
+  .note strong { color:var(--blue); }
+  @media(max-width:520px) { .panel{padding:15px;} button{width:100%;} input{width:100%;} }
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 図書室の本を探そう！</h1>
+  <p>書籍コードを入力して、線形探索（順番に探す）を体験しよう</p>
+</header>
+<main>
+  <section class="panel">
+    <h2>🔎 書籍を検索</h2>
+    <div class="searchrow">
+      <div>
+        <label for="bookCode">探したい書籍コード</label>
+        <input id="bookCode" type="text" inputmode="numeric" placeholder="例：B104" maxlength="12">
+      </div>
+      <button class="primary" id="searchBtn">このコードを探す</button>
+      <button class="secondary" id="randomBtn">コード例を入れる</button>
+    </div>
+    <p class="hint">ヒント：下の書籍一覧にあるコードを入力すると見つかります。存在しないコードも試せます。</p>
+    <div id="result" class="result" aria-live="polite"></div>
+  </section>
+
+  <section class="panel">
+    <h2>🧭 探索のようす</h2>
+    <p class="note">線形探索では、一覧の<strong>先頭から順番に</strong>書籍コードを比べます。一致したら探索終了。一致しない場合は次の本へ進みます。</p>
+    <div id="steps" class="steps"><div class="hint">書籍コードを入力して「このコードを探す」を押してください。</div></div>
+    <div id="stats" class="statline"></div>
+  </section>
+
+  <section class="panel">
+    <h2>📖 図書室の書籍一覧</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>配列の添字</th><th>書籍コード</th><th>書籍名</th><th>配置場所</th></tr></thead>
+        <tbody id="bookTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>💡 線形探索のポイント</h2>
+    <ul class="note">
+      <li>データを先頭から<strong>1件ずつ比較</strong>する。</li>
+      <li>見つかった時点で探索を終了できる。</li>
+      <li>後ろにある本ほど、見つけるまでの比較回数が多くなりやすい。</li>
+      <li>一覧にないコードを探すと、最後まで調べても見つからない。</li>
+    </ul>
+  </section>
+</main>
+<script>
+const books = [
+  {code:"B101", title:"星の王子さま", place:"文学コーナー A-1"},
+  {code:"B102", title:"走れメロス", place:"文学コーナー A-2"},
+  {code:"B103", title:"世界のふしぎ図鑑", place:"調べ学習コーナー C-1"},
+  {code:"B104", title:"コンピュータのしくみ", place:"情報コーナー D-2"},
+  {code:"B105", title:"宇宙への旅", place:"自然科学コーナー B-3"},
+  {code:"B106", title:"日本の歴史入門", place:"歴史コーナー C-2"},
+  {code:"B107", title:"楽しい数学パズル", place:"数学コーナー D-1"},
+  {code:"B108", title:"海の生き物ずかん", place:"自然科学コーナー B-1"}
+];
+const $ = id => document.getElementById(id);
+function renderBooks() {
+  $("bookTable").innerHTML = books.map((b,i)=>`<tr><td>${i}</td><td><strong>${b.code}</strong></td><td>${b.title}</td><td>${b.place}</td></tr>`).join("");
+}
+function search() {
+  const target = $("bookCode").value.trim().toUpperCase();
+  const result = $("result"), steps = $("steps"), stats = $("stats");
+  if (!target) {
+    result.className = "result failure";
+    result.innerHTML = "<h3>書籍コードを入力してください</h3>";
+    steps.innerHTML = '<div class="hint">コードを入力すると、比較の順番がここに表示されます。</div>';
+    stats.innerHTML = "";
+    return;
+  }
+  const foundIndex = books.findIndex(b => b.code === target);
+  const checkedCount = foundIndex >= 0 ? foundIndex + 1 : books.length;
+  if (foundIndex >= 0) {
+    const b = books[foundIndex];
+    result.className = "result success";
+    result.innerHTML = `<h3>✅ 書籍が見つかりました！</h3><div>書籍コード：${b.code}</div><div class="booktitle">${b.title}</div><div class="place">📍 配置場所：${b.place}</div>`;
+  } else {
+    result.className = "result failure";
+    result.innerHTML = `<h3>🔍 書籍が見つかりません</h3><div>書籍コード「${escapeHtml(target)}」は一覧にありません。</div><div>すべての書籍を調べました。</div>`;
+  }
+  steps.innerHTML = books.slice(0,checkedCount).map((b,i)=>{
+    const match = i === foundIndex;
+    const cls = match ? "found" : (i === checkedCount-1 && foundIndex < 0 ? "missed" : "");
+    const state = match ? "✅ 一致！ここで探索終了" : (i === checkedCount-1 && foundIndex < 0 ? "❌ 一致しない。最後まで確認" : "↪ 一致しない。次の本へ");
+    return `<div class="step ${cls}"><div class="num">比較 ${i+1}回目 ／ 添字 ${i}</div><div class="code">${b.code}</div><div>${b.title}</div><div class="state">${state}</div></div>`;
+  }).join("");
+  stats.innerHTML = `<div class="stat">比較回数：${checkedCount}回</div><div class="stat">確認したデータ：${checkedCount}件 / ${books.length}件</div><div class="stat">${foundIndex >= 0 ? `見つかった添字：${foundIndex}` : "探索結果：見つからない"}</div>`;
+}
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+$("searchBtn").addEventListener("click", search);
+$("bookCode").addEventListener("keydown", e => { if (e.key === "Enter") search(); });
+$("randomBtn").addEventListener("click", () => {
+  const b = books[Math.floor(Math.random()*books.length)];
+  $("bookCode").value = b.code;
+  $("bookCode").focus();
+});
+renderBooks();
+</script>
+</body>
+</html>
